@@ -2457,7 +2457,9 @@ final class AdminArea {
 			update_option( 'vmsos_evolution_api_url', esc_url_raw( (string) $_POST['vmsos_evolution_api_url'] ), false );
 		}
 		if ( isset( $_POST['vmsos_evolution_instance'] ) ) {
-			update_option( 'vmsos_evolution_instance', sanitize_text_field( (string) wp_unslash( $_POST['vmsos_evolution_instance'] ) ), false );
+			$rawInst = sanitize_text_field( (string) wp_unslash( $_POST['vmsos_evolution_instance'] ) );
+			$cleanInst = trim( str_replace( [ '@20', '%20' ], ' ', $rawInst ) );
+			update_option( 'vmsos_evolution_instance', $cleanInst, false );
 		}
 
 		$evolutionKey = isset( $_POST['vmsos_evolution_api_key'] ) ? trim( (string) wp_unslash( $_POST['vmsos_evolution_api_key'] ) ) : '';

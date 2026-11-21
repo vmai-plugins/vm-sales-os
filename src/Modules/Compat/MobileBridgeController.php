@@ -118,7 +118,7 @@ final class MobileBridgeController extends AbstractController {
 		$route( '/brands', 'GET', 'getBrands' );
 		$route( '/me', 'GET', 'getMe' );
 		$route( '/auth/me', 'GET', 'getMe' );
-		$route( '/business-profile', 'GET', 'getMe' );
+		$route( '/business-profile', 'GET', 'getBusinessProfile' );
 		$route( '/deals', 'GET', 'getDeals' );
 		$route( '/deals', 'POST', 'createDeal' );
 		$route( '/deals/(?P<id>\d+)/stage', 'POST', 'moveDealStage' );
@@ -259,7 +259,7 @@ final class MobileBridgeController extends AbstractController {
 		$route( '/mobile/leads', 'GET', 'getLeads' );
 		$route( '/mobile/me', 'GET', 'getMe' );
 		$route( '/mobile/auth/me', 'GET', 'getMe' );
-		$route( '/mobile/business-profile', 'GET', 'getMe' );
+		$route( '/mobile/business-profile', 'GET', 'getBusinessProfile' );
 		$route( '/mobile/cabs', 'GET', 'getCabs' );
 		$route( '/mobile/cabs', 'POST', 'saveCabs' );
 		$route( '/mobile/tariffs', 'GET', 'getTariffs' );
@@ -1048,6 +1048,51 @@ final class MobileBridgeController extends AbstractController {
 				[ 'name' => 'Leo AI', 'role' => 'Master Sales Strategist', 'id' => '101' ],
 				[ 'name' => 'Victor AI', 'role' => 'Systems & Sovereign Web Architect', 'id' => '102' ],
 				[ 'name' => 'Maya AI', 'role' => 'WhatsApp CRM & Client Closer', 'id' => '103' ],
+			],
+		] );
+	}
+
+	public function getBusinessProfile( WP_REST_Request $request ): WP_REST_Response {
+		$siteName = (string) get_option( 'vmsos_business_name', get_bloginfo( 'name' ) ?: 'Enterprise Workspace' );
+		$siteDesc = (string) get_bloginfo( 'description' ) ?: '';
+		$evo = $this->getEvolutionClient();
+
+		$whatsappNum = (string) get_option( 'vmsos_whatsapp_phone_number', (string) get_option( 'vmsos_primary_phone', '' ) );
+		if ( empty( $whatsappNum ) && $evo ) {
+			$conn = $evo->checkConnection();
+			if ( ! empty( $conn['number'] ) ) {
+				$whatsappNum = (string) $conn['number'];
+			}
+		}
+
+		$currency = (string) get_option( 'vmsos_currency', 'INR' );
+		$symbol   = 'INR' === $currency ? '₹' : ( 'USD' === $currency ? '$' : $currency );
+
+		return $this->bare( [
+			'ok'              => true,
+			'id'              => sanitize_title( $siteName ) ?: 'vmsos',
+			'name'            => $siteName,
+			'industry_type'   => (string) get_option( 'vmsos_industry_type', 'custom' ),
+			'tagline'         => $siteDesc,
+			'description'     => $siteDesc,
+			'pipeline_stages' => [
+				[ 'id' => 'all', 'label' => 'All Leads', 'color' => 0xFF3B82F6 ],
+				[ 'id' => 'new', 'label' => 'New Inquiries', 'color' => 0xFFF59E0B ],
+				[ 'id' => 'contacted', 'label' => 'Contacted', 'color' => 0xFF3B82F6 ],
+				[ 'id' => 'qualified', 'label' => 'Qualified', 'color' => 0xFF10B981 ],
+				[ 'id' => 'quote_sent', 'label' => 'Proposal Sent', 'color' => 0xFF06B6D4 ],
+				[ 'id' => 'won', 'label' => 'Confirmed / Won', 'color' => 0xFF10B981 ],
+				[ 'id' => 'lost', 'label' => 'Dropped', 'color' => 0xFFEF4444 ],
+			],
+			'team_members'    => [],
+			'settings'        => [
+				'primaryPhone'    => $whatsappNum,
+				'primaryWhatsApp' => $whatsappNum,
+				'currencySymbol'  => $symbol,
+				'currencyCode'    => $currency,
+				'websiteUrl'      => home_url( '/' ),
+				'aiProvider'      => 'omniroute',
+				'aiModel'         => 'gpt-4o',
 			],
 		] );
 	}
@@ -4044,6 +4089,12 @@ final class MobileBridgeController extends AbstractController {
 		$evo = $this->getEvolutionClient();
 		$instance = $evo ? $evo->instance() : ( (string) get_option( 'vmsos_evolution_instance', sanitize_title( get_bloginfo( 'name' ) ) ?: 'vmsos' ) );
 		$whatsappNum = (string) get_option( 'vmsos_whatsapp_phone_number', (string) get_option( 'vmsos_primary_phone', '' ) );
+		if ( empty( $whatsappNum ) && $evo ) {
+			$conn = $evo->checkConnection();
+			if ( ! empty( $conn['number'] ) ) {
+				$whatsappNum = (string) $conn['number'];
+			}
+		}
 
 		return $this->bare( [
 			'ok'        => true,

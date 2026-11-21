@@ -37,6 +37,7 @@ final class EvolutionClient {
 	public function instance(): string {
 		$inst = (string) get_option( 'vmsos_evolution_instance', '' );
 		if ( '' !== trim( $inst ) ) {
+			$inst = str_replace( [ '@20', '%20' ], ' ', $inst );
 			return trim( $inst );
 		}
 		$slug = sanitize_title( get_bloginfo( 'name' ) );
