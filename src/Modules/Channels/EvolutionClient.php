@@ -44,8 +44,8 @@ final class EvolutionClient {
 		return ! empty( $slug ) ? $slug : 'vmsos';
 	}
 
-	public function send( string $to, string $message ): bool {
-		$result = $this->sendMessage( $to, $message );
+	public function send( string $to, string $message, string $instanceOverride = '' ): bool {
+		$result = $this->sendMessage( $to, $message, $instanceOverride );
 		return $result['success'] ?? false;
 	}
 
@@ -54,8 +54,9 @@ final class EvolutionClient {
 	 *
 	 * @return array{success: bool, data?: array, error?: string}
 	 */
-	public function sendMessage( string $to, string $message ): array {
-		if ( ! $this->configured() ) {
+	public function sendMessage( string $to, string $message, string $instanceOverride = '' ): array {
+		$targetInstance = '' !== trim( $instanceOverride ) ? trim( $instanceOverride ) : $this->instance();
+		if ( '' === $this->apiKey() || '' === $targetInstance ) {
 			$this->logger->error( 'evolution', 'Send skipped: Evolution API not configured' );
 			return [
 				'success' => false,
@@ -74,7 +75,7 @@ final class EvolutionClient {
 			$to = '91' . $to;
 		}
 
-		$encInstance = rawurlencode( $this->instance() );
+		$encInstance = rawurlencode( $targetInstance );
 		$endpoint    = sprintf( '%s/message/sendText/%s', $this->apiUrl(), $encInstance );
 		$startedAt   = microtime( true );
 

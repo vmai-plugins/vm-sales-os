@@ -200,6 +200,10 @@ final class ChatService {
 			$system .= "\n\nThe visitor is on: " . esc_url_raw( (string) $context['page_url'] );
 		}
 
+		if ( 'whatsapp' === ( $context['channel'] ?? '' ) ) {
+			$system .= "\n\nChannel rule: The user is ALREADY messaging you on WhatsApp. Do NOT tell them to 'WhatsApp us' or send wa.me links to this same chat; only share the phone number if they ask to call.";
+		}
+
 		/**
 		 * Last word on the system prompt. Memory, brand voice and anything
 		 * else that needs to speak to the model hooks in here.

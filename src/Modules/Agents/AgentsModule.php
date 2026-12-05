@@ -45,6 +45,28 @@ final class AgentsModule extends Module {
 					: $template . "\n\nThis hour's priority: " . $brain['directive'];
 			}
 		);
+
+		// Use the configured 'sales' agent system_prompt from wp_vmsos_agents when active,
+		// while preserving the retrieved Knowledge & Channel rules appended by ChatService.
+		add_filter(
+			'vmsos_chat_system_prompt',
+			static function ( string $system ) use ( $container ): string {
+				if ( ! $container->has( AgentRepository::class ) ) {
+					return $system;
+				}
+				$salesAgent = $container->get( AgentRepository::class )->findBySlug( 'sales' );
+				if ( $salesAgent && 'active' === ( $salesAgent['status'] ?? '' ) && '' !== trim( (string) ( $salesAgent['system_prompt'] ?? '' ) ) ) {
+					$prompt = trim( (string) $salesAgent['system_prompt'] );
+					$kbPos  = strpos( $system, "Knowledge:\n" );
+					if ( false !== $kbPos ) {
+						$prompt .= "\n\n" . substr( $system, $kbPos );
+					}
+					return $prompt;
+				}
+				return $system;
+			},
+			5
+		);
 	}
 
 	public function seedDefaults(): void {

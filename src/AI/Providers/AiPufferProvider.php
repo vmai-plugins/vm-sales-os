@@ -177,10 +177,15 @@ final class AiPufferProvider extends AbstractProvider {
 
 		$headers = [ 'Authorization' => 'Bearer ' . $this->apiKey() ];
 
-		// Format messages array compatible with AIPKit_REST_Chat_Handler
-		$messages = [];
+		// Format messages array compatible with AIPKit_REST_Chat_Handler (which only accepts user/assistant roles).
+		// Preserve any system prompt by prepending it to the first user message so instructions & knowledge are never lost.
+		$systemParts = [];
+		$messages    = [];
 		foreach ( $request->messages as $m ) {
 			if ( 'system' === $m->role ) {
+				if ( '' !== trim( $m->content ) ) {
+					$systemParts[] = trim( $m->content );
+				}
 				continue;
 			}
 			$messages[] = [
@@ -193,6 +198,15 @@ final class AiPufferProvider extends AbstractProvider {
 				'role'    => 'user',
 				'content' => $this->flatten( $request ),
 			];
+		}
+		if ( ! empty( $systemParts ) ) {
+			$sysBlock = "[System Instructions]\n" . implode( "\n\n", $systemParts ) . "\n[End System Instructions]\n\n";
+			foreach ( $messages as $idx => $msg ) {
+				if ( 'user' === $msg['role'] ) {
+					$messages[ $idx ]['content'] = $sysBlock . $msg['content'];
+					break;
+				}
+			}
 		}
 
 		$text      = '';

@@ -53,6 +53,17 @@ final class EvolutionWebhookController extends AbstractController {
 			return $this->ok( [ 'from_me' => true ] );
 		}
 
+		// Deduplicate: Suppress concurrent retries or duplicate deliveries
+		$msgId = (string) ( $key['id'] ?? '' );
+		if ( '' !== $msgId ) {
+			$lockKey = 'vmsos_wa_' . md5( $msgId );
+			if ( get_transient( $lockKey ) || ( function_exists( 'wp_cache_add' ) && ! wp_cache_add( $lockKey, 1, 'vmsos_wa', 180 ) ) ) {
+				$this->logger->info( 'evolution', 'Duplicate webhook dropped', [ 'msg_id' => $msgId ] );
+				return $this->ok( [ 'duplicate' => true, 'msg_id' => $msgId ] );
+			}
+			set_transient( $lockKey, 1, 180 );
+		}
+
 		$remoteJid = (string) ( $key['remoteJid'] ?? '' );
 		if ( str_contains( $remoteJid, '@g.us' ) ) {
 			// Ignore group chats for sales CRM.
@@ -74,28 +85,40 @@ final class EvolutionWebhookController extends AbstractController {
 			return $this->ok( [ 'empty_body' => true ] );
 		}
 
-		$visitorHash  = substr( hash_hmac( 'sha256', $from, wp_salt( 'auth' ) ), 0, 48 );
+		$instance     = trim( (string) ( $payload['instance'] ?? '' ) );
+		$visitorHash  = substr( hash_hmac( 'sha256', $from . ( '' !== $instance ? ':' . $instance : '' ), wp_salt( 'auth' ) ), 0, 48 );
 		$conversation = $this->conversations->findOpenByVisitor( $visitorHash, 'whatsapp' );
 		$uuid         = $conversation ? (string) $conversation['uuid'] : '';
 
 		$result = $this->chat->reply(
 			$uuid,
 			$text,
-			[ 'channel' => 'whatsapp', 'visitor_hash' => $visitorHash ]
+			[
+				'channel'      => 'whatsapp',
+				'visitor_hash' => $visitorHash,
+				'instance'     => $instance,
+			]
 		);
 
 		if ( ! $conversation ) {
 			$fresh = $this->conversations->findByUuid( (string) $result['uuid'] );
 			if ( $fresh ) {
-				$this->conversations->setMeta( (int) $fresh['id'], [ 'phone' => $from, 'provider' => 'evolution' ] );
+				$this->conversations->setMeta(
+					(int) $fresh['id'],
+					[
+						'phone'    => $from,
+						'provider' => 'evolution',
+						'instance' => $instance,
+					]
+				);
 			}
 		}
 
 		if ( '' !== trim( (string) ( $result['reply'] ?? '' ) ) ) {
-			$this->client->send( $from, (string) $result['reply'] );
+			$this->client->send( $from, (string) $result['reply'], $instance );
 		}
 
-		$this->logger->info( 'evolution', 'Inbound handled', [ 'from' => $from, 'handover' => ! empty( $result['handover'] ) ] );
+		$this->logger->info( 'evolution', 'Inbound handled', [ 'from' => $from, 'instance' => $instance, 'handover' => ! empty( $result['handover'] ) ] );
 
 		return $this->ok( [ 'received' => true ] );
 	}
